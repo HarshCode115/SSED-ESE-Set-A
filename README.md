@@ -243,7 +243,7 @@ docker tag harshcode115/bookstore-backend:1.0 <registry>/<user>/bookstore-backen
 docker tag harshcode115/bookstore-frontend:1.0 <registry>/<user>/bookstore-frontend:1.0
 ```
 
-Push only after login (not done in this guide):
+Push after login:
 
 ```bash
 docker login
@@ -321,10 +321,10 @@ Expected results: `/health` returns `{"status":"ok"}`. `/api/books` returns the 
 
 # Submission Guide — Online Bookstore (Student Notes)
 
-## Student details (fill before submission)
+## Student details
 
-- Name: `<YOUR NAME>`
-- University roll number: `<YOUR ROLL NUMBER>`
+- Name: Harsh Srivastava
+- University roll number: 202401100300115
 - GitHub repository (fork): https://github.com/HarshCode115/SSED-ESE-Set-A
 - Pull Request: `https://github.com/atindeRR/SSED-ESE-Set-A/pull/91`
 
@@ -372,6 +372,8 @@ Docker build and local test steps are in the "Q1 Part A — Docker Containerizat
 - Backend: https://hub.docker.com/r/harshcode115/bookstore-backend — `harshcode115/bookstore-backend:1.0`
 - Frontend: https://hub.docker.com/r/harshcode115/bookstore-frontend — `harshcode115/bookstore-frontend:1.0`
 
+Both images are pushed to Docker Hub. Registry availability was verified with `docker manifest inspect` and `docker buildx imagetools inspect` (index digests: backend `sha256:c55402a560a66e7d0e12b551c0b41d2e5c847fc077a2516241246f2b267a2625`, frontend `sha256:791d0f6c08fd3d0b965518773768cf41d087f2e4e79d3ceef53f597b0e7db26d`).
+
 ### Kubernetes manifests (`k8s/`)
 
 | File | Resources |
@@ -418,9 +420,13 @@ curl -i http://localhost:8080/
 curl http://localhost:8080/api/books
 curl -X POST http://localhost:8080/api/orders -H 'Content-Type: application/json' -d '{"bookIds":[1]}'
 curl http://localhost:8080/metrics
+
+# Backend health directly (nginx does not proxy /health)
+kubectl port-forward -n bookstore svc/backend 3002:3000
+curl http://localhost:3002/health
 ```
 
-Expected: page 200, books list with 2 seeded books, order returns `201` with `Demo order accepted`, metrics show `http_requests_total`.
+Expected: page 200, books list with 2 seeded books, order returns `201` with `Demo order accepted`, metrics show `http_requests_total`, health returns `{"status":"ok"}`.
 
 Secrets: `k8s/02-secret.yaml` has placeholder values only. Replace them before a real deployment with `kubectl create secret generic bookstore-secret -n bookstore ...`. Never commit real credentials.
 
@@ -504,12 +510,39 @@ Generate normal traffic to make the dashboard panels show data:
 for i in $(seq 1 30); do curl -s http://localhost:8080/api/books > /dev/null; curl -s -X POST http://localhost:8080/api/orders -H 'Content-Type: application/json' -d '{"bookIds":[1]}' > /dev/null; done
 ```
 
+## Screenshots (evidence)
+
+All screenshots in `screenshots/` were captured from the running cluster and applications. No screenshots are illustrative or edited.
+
+| File | What it shows |
+|---|---|
+| `screenshots/01_frontend_homepage.png` | Frontend homepage with the book catalogue loaded through the Kubernetes frontend Service |
+| `screenshots/02_demo_order_success.png` | `GET /api/books` output and `POST /api/orders` returning `201 Created` with `Demo order accepted` |
+| `screenshots/03_kubectl_pods_svc_pvc.png` | `kubectl get pods,svc,pvc -n bookstore -o wide` (all Pods Running, PVC Bound) |
+| `screenshots/04_kubectl_deployments_services.png` | `kubectl get deployments,svc,ingress,hpa -n bookstore` |
+| `screenshots/05_docker_images_build_push.png` | Local images, `docker build` output and Docker Hub registry manifests with digests |
+| `screenshots/06a_backend_health.png` | Backend `/health` returning `{"status":"ok"}` |
+| `screenshots/06b_backend_metrics.png` | Backend `/metrics` with process metrics and `http_requests_total` |
+| `screenshots/07_prometheus_targets.png` | Prometheus targets: `bookstore-backend`, kube-state-metrics, cAdvisor and prometheus all `UP` |
+| `screenshots/08a_promql_request_rate.png` | Query 1: `sum(rate(http_requests_total[5m]))` with result |
+| `screenshots/08b_promql_by_status.png` | Query 2: `sum by (status_code) (http_requests_total)` with result |
+| `screenshots/08c_promql_cpu_usage.png` | Query 3: container CPU usage in the `bookstore` namespace with result |
+| `screenshots/09_grafana_dashboard.png` | Grafana dashboard `Online Bookstore Monitoring` with all four panels and data |
+| `screenshots/10_grafana_alert_rule.png` | Grafana alert rule list: 1 normal rule, evaluation interval 30s, provisioned |
+| `screenshots/10b_grafana_alert_rule_detail.png` | Alert rule detail: 5% threshold, traffic guard, Normal state, evaluated every 30s |
+| `screenshots/00_architecture.png` | Architecture diagram |
+
+![Frontend homepage](screenshots/01_frontend_homepage.png)
+![Prometheus targets](screenshots/07_prometheus_targets.png)
+![Grafana dashboard](screenshots/09_grafana_dashboard.png)
+
 ## Submission checklist
 
-- [ ] Student name and roll number filled in README and Word report
-- [ ] Screenshots added: `kubectl get pods/svc/pvc -n bookstore`, frontend page, books loaded, order alert, Prometheus targets, three PromQL queries, Grafana dashboard, alert rule
-- [ ] Pull Request created from fork to instructor repository
-- [ ] `ESE_Submission_Report.docx` exported with screenshots
+- [x] Student name and roll number filled in README and Word report
+- [x] Screenshots added in `screenshots/` and embedded in `ESE_Submission_Report.docx`
+- [x] Pull Request created from fork to instructor repository: https://github.com/atindeRR/SSED-ESE-Set-A/pull/91
+- [x] `ESE_Submission_Report.docx` updated with student details, verification results and screenshots
+- [ ] Pull Request reviewed and merged by the instructor (pending instructor action)
 
 ---
 
